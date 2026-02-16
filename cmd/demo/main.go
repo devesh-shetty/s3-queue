@@ -52,8 +52,10 @@ func main() {
 		log.Printf("create bucket (may already exist): %v", err)
 	}
 
-	// -- Create the queue --
-	q := s3queue.New(client, bucket, "demo-queue")
+	// -- Create the queue with a unique prefix per run --
+	// This avoids collisions with claimed/ tombstones from previous runs.
+	prefix := fmt.Sprintf("demo-%d", time.Now().UnixNano())
+	q := s3queue.New(client, bucket, prefix)
 
 	fmt.Println("=== S3 Queue Demo ===")
 	fmt.Println()
@@ -130,12 +132,13 @@ func main() {
 	// -- List done markers to confirm --
 	resp, err := client.ListObjectsV2(ctx, &s3.ListObjectsV2Input{
 		Bucket: aws.String(bucket),
-		Prefix: aws.String("demo-queue/done/"),
+		Prefix: aws.String(prefix + "/done/"),
 	})
 	if err != nil {
 		log.Fatalf("listing done: %v", err)
 	}
 
+	donePrefix := prefix + "/done/"
 	fmt.Print("Done: [")
 	for i, obj := range resp.Contents {
 		if i > 0 {
@@ -143,7 +146,7 @@ func main() {
 		}
 		// Extract just the message ID from the key.
 		key := aws.ToString(obj.Key)
-		fmt.Print(key[len("demo-queue/done/"):])
+		fmt.Print(key[len(donePrefix):])
 	}
 	fmt.Println("]")
 }
